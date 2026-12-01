@@ -1,12 +1,21 @@
 {
-  "name": "innosphere-local",
+  "name": "innosphere-digital-krishi",
   "private": true,
   "version": "1.0.0",
+  "description": "AI-powered, voice-first digital agriculture companion for Indian farmers - Smart India Hackathon 2025 (SIH25168).",
+  "author": "Team InnoSphere (Amrita Vishwa Vidyapeetham)",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/koushikimmidi/koushikimmidi-InnoSphere_Digital-Krishi.git"
+  },
+  "homepage": "https://digital-krishi-sakhi.netlify.app/",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "type-check": "tsc --noEmit"
   },
   "dependencies": {
     "@google/genai": "^0.3.0",

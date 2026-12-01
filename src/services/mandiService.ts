@@ -1,6 +1,9 @@
 import { CropPrice } from '../types';
 
-const API_KEY = "579b464db66ec23bdd000001097dd12c3b8641a04052d77f6a69712b";
+// data.gov.in API key. Set VITE_DATA_GOV_API_KEY in .env to use your own key;
+// otherwise falls back to data.gov.in's public sample key.
+const API_KEY =
+  import.meta.env.VITE_DATA_GOV_API_KEY || "579b464db66ec23bdd000001097dd12c3b8641a04052d77f6a69712b";
 const RESOURCE_ID = "9ef84268-d588-465a-a308-a864a43d0070";
 const BASE_URL = "https://api.data.gov.in/resource/" + RESOURCE_ID;
 
