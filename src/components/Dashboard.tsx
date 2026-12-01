@@ -196,7 +196,7 @@ const Dashboard: React.FC<DashboardProps> = ({ user, language, onProfileClick, n
              
              <div className="flex items-center gap-3">
                  <button onClick={() => setView('profile')} className="md:hidden w-9 h-9 rounded-full overflow-hidden border border-stone-200 dark:border-stone-600 shadow-sm active:scale-95 transition-transform">
-                    <img src={`https://ui-avatars.com/api/?name=${user.name}&background=166534&color=fff`} alt="Profile" className="w-full h-full object-cover" />
+                    <img src={`https://ui-avatars.com/api/?name=${encodeURIComponent(user.name)}&background=166534&color=fff`} alt="Profile" className="w-full h-full object-cover" />
                  </button>
 
                  {onStartTour && (

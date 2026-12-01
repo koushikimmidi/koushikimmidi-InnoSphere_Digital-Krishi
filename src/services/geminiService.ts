@@ -1,10 +1,40 @@
 
-import { GoogleGenAI, Type } from "@google/genai";
 import { Message, Language, UserProfile, WeatherData, CropRecommendation } from '../types';
 
-const rawKey = process.env.API_KEY || "DUMMY_KEY";
-const cleanedKey = rawKey.replace(/^["']|["']$/g, "").trim();
-const ai = new GoogleGenAI({ apiKey: cleanedKey });
+// All Gemini requests go through the server-side proxy at /api/gemini
+// (Netlify Function in production, Vite middleware in development),
+// so the API key is never exposed in the browser bundle.
+interface GenerateRequest {
+  model: string;
+  contents: unknown;
+  config?: { systemInstruction?: string; responseMimeType?: string };
+}
+
+const generateContent = async (request: GenerateRequest): Promise<{ text: string }> => {
+  const res = await fetch('/api/gemini', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(request),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || `AI request failed (${res.status})`);
+  return { text: data.text || '' };
+};
+
+// Downscale large photos before upload so requests stay within serverless size limits.
+const MAX_INLINE_BASE64 = 3_500_000;
+const shrinkImage = async (base64: string, mimeType: string): Promise<{ data: string; mimeType: string }> => {
+  if (!mimeType.startsWith('image/') || base64.length <= MAX_INLINE_BASE64) return { data: base64, mimeType };
+  const img = new Image();
+  img.src = `data:${mimeType};base64,${base64}`;
+  await img.decode();
+  const scale = Math.min(1, 1600 / Math.max(img.width, img.height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(img.width * scale);
+  canvas.height = Math.round(img.height * scale);
+  canvas.getContext('2d')!.drawImage(img, 0, 0, canvas.width, canvas.height);
+  return { data: canvas.toDataURL('image/jpeg', 0.85).split(',')[1], mimeType: 'image/jpeg' };
+};
 
 // System instructions for the Agri-Expert
 const getSystemInstruction = (lang: Language) => {
@@ -46,18 +76,19 @@ export const sendChatMessage = async (
     const langName = getLanguageName(language);
     const enforcedMessage = `${message} (Please answer strictly in ${langName})`;
 
-    const chat = ai.chats.create({
-      model: model,
-      config: {
-        systemInstruction: systemInstruction,
-      },
-      history: history.map(msg => ({
+    const contents = [
+      ...history.map(msg => ({
         role: msg.sender === 'user' ? 'user' : 'model',
         parts: [{ text: msg.text }]
-      }))
-    });
+      })),
+      { role: 'user', parts: [{ text: enforcedMessage }] }
+    ];
 
-    const result = await chat.sendMessage({ message: enforcedMessage });
+    const result = await generateContent({
+      model: model,
+      contents,
+      config: { systemInstruction },
+    });
     return result.text || "Sorry, I could not understand. Please try again.";
   } catch (error) {
     console.error("Gemini Chat Error:", error);
@@ -219,11 +250,12 @@ export const analyzePlantImage = async (base64Image: string, mimeType: string, l
 
     const prompt = getPrompt(language, cropName);
 
-    const response = await ai.models.generateContent({
+    const image = await shrinkImage(base64Image, mimeType);
+    const response = await generateContent({
       model: model,
       contents: {
         parts: [
-          { inlineData: { mimeType, data: base64Image } },
+          { inlineData: { mimeType: image.mimeType, data: image.data } },
           { text: prompt }
         ]
       }
@@ -282,7 +314,7 @@ export const generateCropRecommendations = async (user: UserProfile, weather: We
         IMPORTANT: Return ONLY the JSON string. Do not use markdown code blocks or explanations.
     `;
 
-    const response = await ai.models.generateContent({
+    const response = await generateContent({
         model: model,
         contents: prompt,
         config: {
@@ -313,11 +345,12 @@ export const analyzeSoilHealthCard = async (base64Image: string, mimeType: strin
             Keep it simple for a farmer.
         `;
 
-        const response = await ai.models.generateContent({
+        const image = await shrinkImage(base64Image, mimeType);
+        const response = await generateContent({
             model: model,
             contents: {
                 parts: [
-                    { inlineData: { mimeType, data: base64Image } },
+                    { inlineData: { mimeType: image.mimeType, data: image.data } },
                     { text: prompt }
                 ]
             }

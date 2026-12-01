@@ -12,7 +12,7 @@
 
 ![React](https://img.shields.io/badge/React_18-20232A?style=flat-square&logo=react&logoColor=61DAFB)
 ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white)
-![Vite](https://img.shields.io/badge/Vite_5-646CFF?style=flat-square&logo=vite&logoColor=white)
+![Vite](https://img.shields.io/badge/Vite_6-646CFF?style=flat-square&logo=vite&logoColor=white)
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white)
 ![Google Gemini](https://img.shields.io/badge/Gemini_2.5_Flash-8E75B2?style=flat-square&logo=googlegemini&logoColor=white)
 ![Leaflet](https://img.shields.io/badge/Leaflet-199900?style=flat-square&logo=leaflet&logoColor=white)
@@ -39,6 +39,7 @@
 - [Environment Variables](#-environment-variables)
 - [Available Scripts](#-available-scripts)
 - [Deployment](#-deployment)
+- [Security](#%EF%B8%8F-security)
 - [Supported Languages](#-supported-languages)
 - [Roadmap](#-roadmap)
 - [Team](#-team)
@@ -133,13 +134,14 @@ flowchart LR
     W <--> OM[(Open-Meteo API)]
     M <--> DG[(data.gov.in<br/>APMC prices)]
     B <--> OSM[(OpenStreetMap<br/>Nominatim)]
-    P & S & R & K <--> G[(Google Gemini<br/>2.5 Flash)]
+    P & S & R & K <--> PX[/🔒 /api/gemini<br/>serverless proxy/]
+    PX <--> G[(Google Gemini<br/>2.5 Flash)]
 ```
 
 1. **Onboarding:** the farmer signs up with a name and mobile number and verifies with an OTP. Their profile is stored locally in the browser (a simulated database in `localStorage` for the prototype).
 2. **Farm profiling:** the farmer pins the farm on a map or uses GPS. The address is reverse-geocoded with OpenStreetMap Nominatim, and soil type, irrigation and crop history are recorded. All later advice is based on this profile.
 3. **Real-time context:** the dashboard fetches a hyper-local forecast from **Open-Meteo** for the farm's coordinates and live mandi prices from **data.gov.in** for the farm's state.
-4. **AI advisory:** each AI feature builds a context-rich, language-specific prompt and sends it to **Google Gemini 2.5 Flash**:
+4. **AI advisory:** each AI feature builds a context-rich, language-specific prompt and sends it to the app's own **`/api/gemini` serverless proxy**, which forwards it to **Google Gemini 2.5 Flash** using a server-side API key (the key never reaches the browser):
    - *Pest Doctor* sends the leaf image along with the crop name and gets a structured diagnosis and remedies back.
    - *Soil Health* sends the Soil Health Card image and gets a simplified, actionable summary back.
    - *Crop Advisor* sends soil, irrigation, farm size, month and live weather, and gets back structured JSON with crop suggestions, suitability scores and a day-wise timeline.
@@ -152,7 +154,7 @@ flowchart LR
 
 | Layer | Technologies |
 | --- | --- |
-| **Frontend** | React 18, TypeScript, Vite 5 |
+| **Frontend** | React 18, TypeScript, Vite 6 |
 | **Styling** | Tailwind CSS, Hind font (Devanagari-friendly), Lucide icons |
 | **AI / ML** | Google Gemini 2.5 Flash via `@google/genai` (vision + text + structured JSON output) |
 | **Maps & Location** | Leaflet, OpenStreetMap, Nominatim geocoding, Browser Geolocation API |
@@ -160,6 +162,7 @@ flowchart LR
 | **Charts** | Recharts |
 | **Voice** | Web Speech API (SpeechRecognition + SpeechSynthesis) |
 | **Rendering** | React Markdown (AI responses) |
+| **Backend** | Netlify Functions (secure Gemini proxy) |
 | **Hosting** | Netlify |
 
 ---
@@ -170,6 +173,11 @@ flowchart LR
 InnoSphere_Digital-Krishi/
 ├── docs/
 │   └── screenshots/            # Images used in this README
+├── netlify/
+│   └── functions/
+│       └── gemini.mts          # Serverless endpoint POST /api/gemini (production)
+├── server/
+│   └── geminiProxy.ts          # Shared, validated Gemini proxy logic (key stays server-side)
 ├── src/
 │   ├── components/
 │   │   ├── Dashboard.tsx           # Farm overview: weather, soil, pest risk, mandi, notifications
@@ -184,7 +192,7 @@ InnoSphere_Digital-Krishi/
 │   │   └── TourGuide.tsx           # Interactive first-time product tour
 │   ├── services/
 │   │   ├── authService.ts          # Mock OTP auth and localStorage user store
-│   │   ├── geminiService.ts        # All Google Gemini calls (chat, vision, recommendations)
+│   │   ├── geminiService.ts        # Client for /api/gemini (chat, vision, recommendations)
 │   │   ├── mandiService.ts         # data.gov.in mandi price API client
 │   │   └── weatherService.ts       # Open-Meteo forecast client
 │   ├── App.tsx                 # App shell, routing between views, global chat and language menu
@@ -196,9 +204,10 @@ InnoSphere_Digital-Krishi/
 ├── .gitignore
 ├── index.html                  # HTML entry (Tailwind, fonts, Leaflet)
 ├── LICENSE                     # MIT License
+├── netlify.toml                # Netlify build, functions, security headers, SPA routing
 ├── package.json
 ├── tsconfig.json
-└── vite.config.ts              # Vite config (injects API_KEY at build time)
+└── vite.config.ts              # Vite config + local /api/gemini dev proxy
 ```
 
 ---
@@ -277,7 +286,7 @@ npm run preview    # serves the production build locally
 
 | Issue | Fix |
 | --- | --- |
-| AI features return an error | Check that `API_KEY` in `.env` is valid, then **restart** `npm run dev` (env vars are read at startup). |
+| AI features return an error | Check that `API_KEY` in `.env` is valid, then **restart** `npm run dev` (env vars are read at startup). In production, check the key is set in Netlify and redeploy. |
 | Mandi prices are empty | data.gov.in may be slow or rate-limited. Add your own `VITE_DATA_GOV_API_KEY` or retry later. |
 | Voice input does nothing | Use Chrome or Edge, allow microphone access, and use `localhost` or HTTPS (required by browsers). |
 | Map doesn't load | Check your internet connection; map tiles come from OpenStreetMap. |
@@ -289,7 +298,7 @@ npm run preview    # serves the production build locally
 
 | Variable | Required | Description |
 | --- | --- | --- |
-| `API_KEY` | ✅ Yes | Google Gemini API key. Powers Krishi Sakhi, Pest Doctor, Crop Advisor and Soil Health analysis. |
+| `API_KEY` | ✅ Yes | Google Gemini API key. Used **only on the server** (Vite dev proxy locally, Netlify Function in production). Powers Krishi Sakhi, Pest Doctor, Crop Advisor and Soil Health analysis. |
 | `VITE_DATA_GOV_API_KEY` | ❌ Optional | Your own [data.gov.in](https://data.gov.in) API key for mandi prices. If unset, the public sample key is used. |
 
 > ⚠️ Never commit your `.env` file. It is already listed in `.gitignore`.
@@ -315,13 +324,24 @@ To deploy your own copy:
 
 1. Push the repository to your GitHub account.
 2. In Netlify, choose **Add new site → Import an existing project** and select the repo.
-3. Use these build settings:
-   - **Build command:** `npm run build`
-   - **Publish directory:** `dist`
-4. Under **Site configuration → Environment variables**, add `API_KEY` (and optionally `VITE_DATA_GOV_API_KEY`).
-5. Deploy. The same settings also work on **Vercel** (framework preset: *Vite*).
+3. Build settings are read automatically from `netlify.toml` (build command `npm run build`, publish directory `dist`, functions in `netlify/functions`).
+4. Under **Site configuration → Environment variables**, add `API_KEY` (and optionally `VITE_DATA_GOV_API_KEY`). Make sure `API_KEY` is available to **Functions**.
+5. Deploy. Netlify builds the site and deploys the `/api/gemini` function alongside it.
 
-> 🔒 **Note:** because this is a client-side prototype, the Gemini key is bundled into the frontend at build time. For a production rollout, move AI calls behind a backend or serverless function so the key stays private.
+> 🔒 **Security:** the Gemini API key lives only in the serverless function's environment. It is never bundled into the frontend JavaScript. The proxy only accepts `POST` requests for the allowed model and limits request size.
+
+---
+
+## 🛡️ Security
+
+- **Gemini API key stays server-side** behind the `/api/gemini` proxy (Netlify Function / Vite dev middleware).
+- **Input validation** on the proxy: model allow-list, request size limit, only known generation options forwarded.
+- **XSS protection:** user and AI text is HTML-escaped before it goes into generated reports.
+- **Security headers** via `netlify.toml`: `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, HSTS.
+- **No secrets in the repository:** `.env` is git-ignored; use `.env.example` as a template.
+- **Dependencies audited:** `npm audit` reports 0 known vulnerabilities.
+
+Found a security issue? Please open a private report through GitHub's **Security → Report a vulnerability** tab instead of a public issue.
 
 ---
 
@@ -337,7 +357,6 @@ To deploy your own copy:
 
 - [ ] Real SMS OTP authentication and a cloud database for farmer profiles
 - [ ] Direct AgriStack and Soil Health Card portal integration
-- [ ] Secure backend proxy for AI calls
 - [ ] Offline-first PWA support for low-connectivity villages
 - [ ] Push / SMS alerts for weather and pest outbreaks
 - [ ] More regional languages (Bengali, Gujarati, Punjabi, Odia)

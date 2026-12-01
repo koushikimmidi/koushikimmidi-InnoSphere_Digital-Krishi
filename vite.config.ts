@@ -1,16 +1,38 @@
-import { defineConfig, loadEnv } from 'vite'
+import { defineConfig, loadEnv, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
+import { handleGeminiRequest, MAX_BODY_BYTES } from './server/geminiProxy'
+
+// Serves POST /api/gemini during `npm run dev`, mirroring the Netlify Function,
+// so the Gemini API key stays on the server and is never bundled into the client.
+const geminiDevProxy = (apiKey: string | undefined): Plugin => ({
+  name: 'gemini-dev-proxy',
+  configureServer(server) {
+    server.middlewares.use('/api/gemini', (req, res) => {
+      if (req.method !== 'POST') {
+        res.statusCode = 405;
+        res.end();
+        return;
+      }
+      let body = '';
+      req.on('data', (chunk) => {
+        body += chunk;
+        if (body.length > MAX_BODY_BYTES) req.destroy();
+      });
+      req.on('end', async () => {
+        const result = await handleGeminiRequest(body, apiKey);
+        res.statusCode = result.status;
+        res.setHeader('Content-Type', 'application/json');
+        res.end(JSON.stringify(result.body));
+      });
+    });
+  },
+});
 
 // https://vitejs.dev/config/
 export default defineConfig(({ mode }) => {
-  // Load env file based on `mode` in the current working directory.
-  // Set the third parameter to '' to load all env regardless of the `VITE_` prefix.
-  const env = loadEnv(mode, (process as any).cwd(), '');
+  // Load all env vars (not only VITE_-prefixed) for server-side use only.
+  const env = loadEnv(mode, process.cwd(), '');
   return {
-    plugins: [react()],
-    define: {
-      // Polyfill process.env for the browser so standard Google SDK code works
-      'process.env.API_KEY': JSON.stringify(env.API_KEY),
-    },
+    plugins: [react(), geminiDevProxy(env.API_KEY)],
   }
 })

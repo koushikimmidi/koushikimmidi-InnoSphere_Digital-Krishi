@@ -187,7 +187,7 @@ const App: React.FC = () => {
                   onClick={() => setIsProfileOpen(true)}
                   className="flex items-center gap-3 p-3 rounded-xl bg-white border border-stone-200 shadow-sm mb-3 cursor-pointer hover:bg-stone-50 transition-colors group"
                >
-                   <img src={`https://ui-avatars.com/api/?name=${user.name}&background=166534&color=fff`} className="w-10 h-10 rounded-full ring-2 ring-green-100 group-hover:ring-green-300 transition-all flex-shrink-0" alt={user.name} />
+                   <img src={`https://ui-avatars.com/api/?name=${encodeURIComponent(user.name)}&background=166534&color=fff`} className="w-10 h-10 rounded-full ring-2 ring-green-100 group-hover:ring-green-300 transition-all flex-shrink-0" alt={user.name} />
                    <div className="overflow-hidden flex-1">
                       <p className="font-bold text-sm text-stone-800 truncate">{user.name}</p>
                       <p className="text-xs text-stone-500 truncate">{user.location.city}</p>
@@ -198,7 +198,7 @@ const App: React.FC = () => {
                   onClick={() => setIsProfileOpen(true)}
                   className="flex justify-center mb-3 cursor-pointer"
                 >
-                   <img src={`https://ui-avatars.com/api/?name=${user.name}&background=166534&color=fff`} className="w-10 h-10 rounded-full ring-2 ring-green-100 hover:ring-green-300 transition-all" alt={user.name} />
+                   <img src={`https://ui-avatars.com/api/?name=${encodeURIComponent(user.name)}&background=166534&color=fff`} className="w-10 h-10 rounded-full ring-2 ring-green-100 hover:ring-green-300 transition-all" alt={user.name} />
                 </div>
              )}
 
@@ -300,7 +300,7 @@ const App: React.FC = () => {
                         <div className="bg-white p-5 rounded-3xl shadow-sm border border-stone-200 mb-6 flex items-center gap-4 relative overflow-hidden">
                              <div className="absolute top-0 right-0 w-24 h-24 bg-green-50 rounded-bl-full -mr-6 -mt-6"></div>
                              
-                             <img src={`https://ui-avatars.com/api/?name=${user.name}&background=166534&color=fff`} className="w-16 h-16 rounded-full ring-4 ring-green-100 flex-shrink-0 z-10" alt={user.name} />
+                             <img src={`https://ui-avatars.com/api/?name=${encodeURIComponent(user.name)}&background=166534&color=fff`} className="w-16 h-16 rounded-full ring-4 ring-green-100 flex-shrink-0 z-10" alt={user.name} />
                              <div className="flex-1 z-10">
                                  <h3 className="font-bold text-lg text-stone-900">{user.name}</h3>
                                  <p className="text-stone-500 text-sm flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-green-500"></span> {user.location.city}</p>

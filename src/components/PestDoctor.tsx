@@ -188,10 +188,17 @@ const PestDoctor: React.FC<PestDoctorProps> = ({ language, addNotification, user
     const printWindow = window.open('', '_blank');
     if (!printWindow) return;
 
+    // Escape user- and AI-provided text before inserting it into the report HTML (prevents XSS).
+    const escapeHtml = (value: string) =>
+      String(value).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string));
+    const safeCrop = escapeHtml(report.cropName);
+    const safeDiagnosis = escapeHtml(report.diagnosis);
+    const safeImage = /^data:image\/[a-z0-9.+-]+;base64,[a-z0-9+/=]+$/i.test(report.image) ? report.image : '';
+
     const htmlContent = `
       <html>
         <head>
-          <title>${report.cropName} - Pest Report</title>
+          <title>${safeCrop} - Pest Report</title>
           <style>
             body { font-family: sans-serif; padding: 40px; line-height: 1.6; color: #333; max-width: 800px; margin: 0 auto; }
             h1 { color: #166534; border-bottom: 2px solid #166534; padding-bottom: 10px; margin-bottom: 20px; }
@@ -208,7 +215,7 @@ const PestDoctor: React.FC<PestDoctorProps> = ({ language, addNotification, user
           </style>
         </head>
         <body>
-          <h1>${report.cropName} - Diagnosis Report</h1>
+          <h1>${safeCrop} - Diagnosis Report</h1>
           
           <div class="header">
             <div>
@@ -221,11 +228,11 @@ const PestDoctor: React.FC<PestDoctorProps> = ({ language, addNotification, user
           </div>
 
           <div class="image-container">
-            <img src="${report.image}" alt="${report.cropName}" />
+            <img src="${safeImage}" alt="${safeCrop}" />
           </div>
 
           <div class="content">
-            ${report.diagnosis}
+            ${safeDiagnosis}
           </div>
 
           <div class="footer">
